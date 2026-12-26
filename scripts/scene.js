@@ -1,7 +1,6 @@
 // The Soul Resonance scene. Everything is a pure function of time on a ten-beat timeline (see draw()),
 // so any duration works and a frame can be inspected with scene.seek().
 import { drawSoul, skull, esc, clamp, calmMode, FALLBACK_IMG } from "./art.js";
-import { playScore } from "./audio.js";
 import { place } from "./portrait.js";
 
 const FRAG = `precision highp float;
@@ -96,7 +95,7 @@ export const stopScene = () => current?.end(true);
 
 /**
  * @param {{a:{name:string,img:string}, b:{name:string,img:string}, title?:string, sub?:string, duration?:number}} data
- * @param {{ctx?:AudioContext, dest?:AudioNode, volume?:number, sound?:Function, onSkip?:Function, onShut?:Function, paused?:boolean}} [opt]
+ * @param {{sound?:Function, onSkip?:Function, onShut?:Function, paused?:boolean}} [opt]
  */
 export function playScene(data, opt = {}) {
   current?.end(true);
@@ -124,8 +123,8 @@ export function playScene(data, opt = {}) {
     fitType(el.ta); fitType(el.tb); fitType(el.tt, Math.min(innerHeight * 0.66, innerWidth * 0.36));
     const line = el.band.firstElementChild; line.style.width = "max-content"; line.style.fontSize = "100px"; line.style.fontSize = `${Math.min(innerHeight * 0.085, ((innerWidth * 0.97 - innerHeight * 0.19) / line.offsetWidth) * 100)}px`; line.style.width = "";
   }
-  let W = 0, H = 0; const g = el.c2.getContext("2d");
-  const size = () => { W = innerWidth; H = innerHeight; el.c2.width = W; el.c2.height = H; const s = Math.min(0.75, 1200 / W); el.gl.width = Math.round(W * s); el.gl.height = Math.round(H * s); layout(); };
+  let W = 0, H = 0, lastCel = null; const g = el.c2.getContext("2d");
+  const size = () => { lastCel = null; W = innerWidth; H = innerHeight; el.c2.width = W; el.c2.height = H; const s = Math.min(0.75, 1200 / W); el.gl.width = Math.round(W * s); el.gl.height = Math.round(H * s); layout(); };
   size(); addEventListener("resize", size);
   const fire = flames(el.gl); if (!fire) root.classList.add("no-gl");
 
@@ -181,7 +180,7 @@ export function playScene(data, opt = {}) {
 
     /* fire */
     const soul = smooth(t, 2.2, 3.4), dip = 1 - ramp(t, 5.7, 5.85);
-    fire?.draw({ T: s12, A: merged ? 0 : soul * (0.6 + near * 0.4) * dip, C: merged ? out(t, 6, 6.7) * (1 - 0.25 * smooth(t, 8.2, 9.3)) : 0, F: merged ? 1 : near * 0.55 * dip, XL: -off, XR: off });
+    const cel = `${s12}${merged}${frozen}`; if (cel !== lastCel) fire?.draw({ T: s12, A: merged ? 0 : soul * (0.6 + near * 0.4) * dip, C: merged ? out(t, 6, 6.7) * (1 - 0.25 * smooth(t, 8.2, 9.3)) : 0, F: merged ? 1 : near * 0.55 * dip, XL: -off, XR: off }); lastCel = cel; // the canvas keeps its picture in between
 
     /* wavelengths, soul orbs, embers */
     g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; g.globalAlpha = 1;
@@ -235,7 +234,7 @@ export function playScene(data, opt = {}) {
   const ready = Promise.all([document.fonts.load('40px "SR Loud"', "A"), document.fonts.load('700 40px "SR Thai"', "ก"), ...[...root.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))]).then(() => { if (current === scene) layout(); });
   Promise.race([ready, new Promise((r) => setTimeout(r, 1200))]).then(() => {
     if (current !== scene) return;
-    try { stopAudio = opt.sound ? opt.sound(dur) : opt.ctx ? playScore(opt.ctx, opt.dest ?? opt.ctx.destination, dur, opt.volume ?? 0.8) : null; }
+    try { stopAudio = opt.sound?.(dur) ?? null; }
     catch (err) { console.warn("soul-resonance | sound:", err); }
     const start = performance.now();
     const step = (now) => { const s = Math.max(0, now - start) / 1000; draw(Math.min(10, s / dur * 10), s); if (s < dur) raf = requestAnimationFrame(step); };

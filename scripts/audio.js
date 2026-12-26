@@ -1,3 +1,5 @@
+// The synthesiser every sound of this module was made with. It is far too heavy to run live next to the scene, so the game
+// plays the recordings in sounds/ (see sound.js) and only comes here to record a scene of unusual length.
 // Every sound is synthesised here: distorted guitars, electro bass, fast drums and a belted wordless vocal: an action opening with a Halloween grin. No audio files, no licences.
 const noiseCache = new WeakMap(), hallCache = new WeakMap();
 function noise(ctx) {
@@ -49,7 +51,7 @@ function throat(ctx) { // vocal-fold buzz: every harmonic, falling away quickly
   return w;
 }
 const curves = new Map();
-function curve(drive) { let c = curves.get(drive); if (!c) { c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = Math.tanh((i / 1024 - 1) * drive) / Math.tanh(drive); curves.set(drive, c); } return c; }
+export function curve(drive) { let c = curves.get(drive); if (!c) { c = new Float32Array(2049); for (let i = 0; i < 2049; i++) c[i] = Math.tanh((i / 1024 - 1) * drive) / Math.tanh(drive); curves.set(drive, c); } return c; }
 function rig(ctx, dest, volume, life, echoTime = 0.21, room = 0.85) {
   const G = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const out = G(volume), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.2;
@@ -156,7 +158,7 @@ function rig(ctx, dest, volume, life, echoTime = 0.21, room = 0.85) {
     const t = ctx.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + fade);
     setTimeout(() => { for (const n of nodes) { try { n.stop(); } catch { /* already ended */ } } out.disconnect(); fb.disconnect(); }, fade * 1000 + 60);
   };
-  if (life) setTimeout(() => stop(0.3), life * 1000); // let the hall ring out, then free everything
+  if (life && !(ctx instanceof OfflineAudioContext)) setTimeout(() => stop(0.3), life * 1000); // let the hall ring out, then free everything
   return { osc, hiss, voice, pad, pluck, guitar, bass, kick, snare, hat, crash, stop };
 }
 
@@ -238,7 +240,7 @@ export function playFull(ctx, dest, volume = 0.8) {
 const LOOP = 12, BAR = 3; // four bars at half the speed of the scene, same key, so one leads into the other
 const loops = new Map();
 /** Two stems of the same length, rendered once and then simply looped: "wait" is always there, "lit" joins when a soul burns. */
-function callLoops(rate) {
+export function callLoops(rate) {
   if (!loops.has(rate)) loops.set(rate, Promise.all(["wait", "lit"].map(async (stem) => {
     const ctx = new OfflineAudioContext(2, LOOP * 2 * rate, rate), r = rig(ctx, ctx.destination, 1, 0, 0.375, 0.7);
     for (const at of [0, LOOP]) (stem === "wait" ? waiting : burning)(r, at + 0.02);
@@ -248,7 +250,6 @@ function callLoops(rate) {
   })).catch((e) => { loops.delete(rate); throw e; }));
   return loops.get(rate);
 }
-export const warmCall = (rate) => callLoops(rate).catch(() => {});
 function waiting({ osc, hiss, pad, pluck }, t) {
   // the scene's crooked music box, half asleep, with holes in it
   const box = [[659.3, 0, 987.8, 932.3, 0, 987.8, 0, 784], [659.3, 0, 987.8, 1046.5, 0, 932.3, 0, 0], [523.3, 0, 784, 740, 0, 784, 0, 659.3], [493.9, 0, 740, 784, 0, 740, 622.3, 0]];
@@ -267,30 +268,12 @@ function burning({ voice, bass, hat, kick, snare }, t) {
   voice([[t, 493.9], [t + 1.5, 587.3], [t + 2.25, 554.4]], t + 5.2, [[t + 0.6, 0.12], [t + 2.4, 0.17], [t + 5.2, 0.05]], { pan: -0.4, send: 1, direct: 0.25, doubles: 1 });
   voice([[t + 6, 659.3], [t + 7.5, 587.3], [t + 9, 622.3]], t + 11.2, [[t + 6.6, 0.12], [t + 9.2, 0.18], [t + 11.2, 0.05]], { pan: 0.4, send: 1, direct: 0.25, doubles: 1 });
 }
-/** Start the loop. light(1) brings in the pulse, light(2) runs it up into the scene. */
-export function playCall(ctx, dest, volume = 0.8) {
-  const top = volume * 0.95, out = ctx.createGain(), lit = ctx.createGain(), sum = ctx.createWaveShaper(); sum.curve = curve(1.6); out.gain.value = 0; lit.gain.value = 0; lit.connect(sum); sum.connect(out); out.connect(dest);
-  let src = [], over = false, burningNow = 0, rise = null;
-  const ease = (p, v, secs) => { const t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(v, t + secs); };
-  callLoops(ctx.sampleRate).then((bufs) => {
-    if (over) return;
-    const at = ctx.currentTime + 0.05; src = bufs.map((b, i) => { const n = ctx.createBufferSource(); n.buffer = b; n.loop = true; n.connect(i ? lit : sum); n.start(at); return n; });
-    ease(out.gain, top, 1.2);
-  }).catch((e) => console.warn("soul-resonance | sound:", e));
-  return {
-    light(n) {
-      if (over || n <= burningNow) return; burningNow = n; ease(lit.gain, 1, 0.35);
-      if (n < 2) return;
-      const r = rig(ctx, dest, volume * LEVEL * 0.75, 6, 0.1875, 0.5), t = ctx.currentTime + 0.02; rise = r; // both burn: 1.3 s of run-up
-      for (let i = 0; i < 12; i++) { const s = t + 1.3 * (1 - (1 - i / 12) ** 1.35); r.snare(s, 0.1 + i * 0.035); if (i % 2 === 0) r.kick(s, 0.3 + i * 0.04); }
-      r.hiss("bandpass", [[t, 500], [t + 1.3, 6000]], 1, [[t, 0], [t + 1.25, 0.28], [t + 1.32, 0]], { send: 0.4 });
-      r.osc("sawtooth", [[t, 164.8], [t + 1.3, 659.3]], [[t, 0], [t + 1.2, 0.1], [t + 1.32, 0]], { send: 0.7, cut: 1800 });
-    },
-    stop(fade = 0.5) {
-      if (over) return; over = true; ease(out.gain, 0, fade); if (burningNow < 2) rise?.stop(fade);
-      setTimeout(() => { src.forEach((n) => n.stop()); out.disconnect(); }, fade * 1000 + 80);
-    }
-  };
+/** Both souls burn: 1.3 s of run-up into the scene. */
+export function playRunup(ctx, dest, volume = 0.8) {
+  const r = rig(ctx, dest, volume * LEVEL * 0.75, 6, 0.1875, 0.5), t = ctx.currentTime + 0.02;
+  for (let i = 0; i < 12; i++) { const s = t + 1.3 * (1 - (1 - i / 12) ** 1.35); r.snare(s, 0.1 + i * 0.035); if (i % 2 === 0) r.kick(s, 0.3 + i * 0.04); }
+  r.hiss("bandpass", [[t, 500], [t + 1.3, 6000]], 1, [[t, 0], [t + 1.25, 0.28], [t + 1.32, 0]], { send: 0.4 });
+  r.osc("sawtooth", [[t, 164.8], [t + 1.3, 659.3]], [[t, 0], [t + 1.2, 0.1], [t + 1.32, 0]], { send: 0.7, cut: 1800 });
 }
 /** Fire climbing while somebody holds the flame; stop() when they let go or it catches. */
 export function playCharge(ctx, dest, volume = 0.8) {

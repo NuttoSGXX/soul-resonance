@@ -2,7 +2,7 @@
   "id": "soul-resonance",
   "title": "Soul Resonance (ประสานวิญญาณ)",
   "description": "ฉากประสานวิญญาณของตัวละคร 2 ตัวพร้อมไฟสีฟ้าและเสียง และเกจวิญญาณที่แสดงตลอดเวลา ธีมกะโหลกขาวดำ",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "authors": [
     {
       "name": "DM Bank"
@@ -10,7 +10,7 @@
   ],
   "url": "https://github.com/NuttoSGXX/soul-resonance",
   "manifest": "https://github.com/NuttoSGXX/soul-resonance/releases/latest/download/module.json",
-  "download": "https://github.com/NuttoSGXX/soul-resonance/releases/download/v1.9.0/soul-resonance.zip",
+  "download": "https://github.com/NuttoSGXX/soul-resonance/releases/download/v1.9.1/soul-resonance.zip",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
