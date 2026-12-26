@@ -2,6 +2,7 @@
 import { ID, calmMode } from "./art.js";
 import { SOCKET, get, readState, submit, apply } from "./store.js";
 import { initHud, renderHud } from "./hud.js";
+import { cleanFit } from "./portrait.js";
 import { bond, unbond, readBonds, refreshAuras, clearAuras } from "./aura.js";
 import { showInvite, lightSide, holdSide, handOver, closeInvite } from "./invite.js";
 import { openPanel, editGauge, setActions, refreshPanel, artOf } from "./panel.js";
@@ -14,6 +15,7 @@ Hooks.once("init", () => {
   reg("state", { scope: "world", config: false, type: Object, default: { hidden: false, gauges: [] }, onChange: redraw });
   reg("art", { scope: "world", config: false, type: Object, default: {} });
   reg("text", { scope: "world", config: false, type: Object, default: {} });
+  reg("frame", { scope: "world", config: false, type: Object, default: {} }); // actor id → how the GM placed their picture
   reg("bonds", { scope: "world", config: false, type: Object, default: { pairs: [] }, onChange: () => { refreshAuras(); refreshPanel(); } });
   reg("hudPos", { scope: "client", config: false, type: Object, default: {} });
   reg("duration", { name: "ความยาวฉากประสาน (วินาที)", scope: "world", config: true, type: Number, range: { min: 4, max: 20, step: 1 }, default: 10 });
@@ -66,7 +68,7 @@ addEventListener("pointerdown", () => { if (call && !call.music) setTimeout(call
 const send = (msg) => { game.socket.emit(SOCKET, { ...msg, user: game.user.id }); return receive(msg, game.user); };
 let session = null; // only on the client of the GM who asked
 
-const person = (id) => { const a = game.actors.get(id); return a && { id, name: a.name, img: artOf(id) }; };
+const person = (id) => { const a = game.actors.get(id); return a && { id, name: a.name, img: artOf(id), fit: cleanFit(get("frame")?.[id]) }; };
 function pack({ a, b, title, sub, aura }) {
   const A = person(a), B = person(b); if (!A || !B || a === b) { ui.notifications.warn("เลือกตัวละคร 2 ตัวที่ไม่ซ้ำกัน"); return null; }
   return { a: A, b: B, title: title || DEFAULT_TITLE, sub: sub ?? DEFAULT_SUB, aura: aura ?? true, duration: Number(get("duration")) || 10 };

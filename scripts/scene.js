@@ -2,6 +2,7 @@
 // so any duration works and a frame can be inspected with scene.seek().
 import { drawSoul, skull, esc, clamp, calmMode, FALLBACK_IMG } from "./art.js";
 import { playScore } from "./audio.js";
+import { place } from "./portrait.js";
 
 const FRAG = `precision highp float;
 uniform vec2 R; uniform float T,A,C,F,XL,XR;
@@ -88,21 +89,6 @@ function fitType(box, gap = 0) {
   }
   inner.style.transform = `translateY(-50%) scaleY(${clamp(bh / h, 0.6, isThai(inner.textContent) ? 1.35 : 2.1).toFixed(3)})`;
 }
-/** Cut-out art (transparent background) is trimmed and lined up by the head; anything else stays in a slashed frame. */
-export function measure(img) {
-  try {
-    const k = 160 / Math.max(img.naturalWidth, img.naturalHeight), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
-    const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
-    const d = x.getImageData(0, 0, w, h).data, solid = (i, j) => d[(j * w + i) * 4 + 3] > 40;
-    let l = w, r = 0, t = h, b = 0, clear = 0;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (solid(i, j)) { l = Math.min(l, i); r = Math.max(r, i + 1); t = Math.min(t, j); b = Math.max(b, j + 1); } else clear++;
-    if (clear < w * h * 0.12 || r <= l) return null;
-    let sum = 0, n = 0; for (let j = t; j < t + (b - t) * 0.16; j++) for (let i = l; i < r; i++) if (solid(i, j)) { sum += i; n++; }
-    const mid = (l + r) / 2, head = clamp(n ? sum / n : mid, mid - (r - l) * 0.22, mid + (r - l) * 0.22);
-    return { t: t / h, bh: (b - t) / h, bw: (r - l) / w, head: head / w, ratio: w / h };
-  } catch { return null; } // art from another site cannot be inspected
-}
-
 export const DEFAULT_TITLE = "SOUL RESONANCE", DEFAULT_SUB = "TWO SOULS, ONE WAVELENGTH";
 let current = null;
 export const isPlaying = () => !!current;
@@ -134,13 +120,7 @@ export function playScene(data, opt = {}) {
     top: $(".sr-jaw.top"), bottom: $(".sr-jaw.bottom"), flash: $(".sr-flash") };
   const letters = Object.fromEntries(["ta", "tb", "tt"].map((k) => [k, [...el[k].querySelectorAll("span")]]));
   function layout() {
-    for (const p of [el.a, el.b]) {
-      const [img, tint] = p.children; if (!img.naturalWidth) continue;
-      const m = measure(img); p.classList.toggle("cut", !!m);
-      if (!m) { img.style.cssText = tint.style.cssText = ""; continue; }
-      const bh = Math.min(innerHeight * 0.98, (innerHeight * 1.15 * m.bh) / (m.bw * m.ratio)), ih = bh / m.bh, iw = ih * m.ratio; // figure fills the height unless it is very wide
-      const css = `width:${iw}px;height:${ih}px;left:calc(50% - ${iw * m.head}px);top:${-m.t * ih}px`; img.style.cssText = tint.style.cssText = css;
-    }
+    place(el.a, data.a.fit, "scene", innerWidth, innerHeight); place(el.b, data.b.fit, "scene", innerWidth, innerHeight);
     fitType(el.ta); fitType(el.tb); fitType(el.tt, Math.min(innerHeight * 0.66, innerWidth * 0.36));
     const line = el.band.firstElementChild; line.style.width = "max-content"; line.style.fontSize = "100px"; line.style.fontSize = `${Math.min(innerHeight * 0.085, ((innerWidth * 0.97 - innerHeight * 0.19) / line.offsetWidth) * 100)}px`; line.style.width = "";
   }

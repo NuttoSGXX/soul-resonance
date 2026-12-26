@@ -1,7 +1,7 @@
 // The call: the whole screen turns into the start of the scene. A dead soul hangs in the middle; each owner holds it down
 // and fire climbs their half; let go too early and it dies again. Everyone sees it climb. When both halves burn, the scene's own jaws bite shut over this screen.
 import { drawSoul, LIVING, esc, burst, calmMode, clamp, FALLBACK_IMG } from "./art.js";
-import { measure } from "./scene.js";
+import { place } from "./portrait.js";
 let ui = null;
 const HOLD = 1.4, FADE = 0.5; // seconds to catch fire, seconds to die down
 const DEAD = ["#f1efe8", "#08080a", "#121216", "#1d1d23"], SIDES = ["a", "b"], other = (s) => (s === "a" ? "b" : "a");
@@ -21,7 +21,7 @@ export function showInvite(d, act) {
     <div class="sr-jaw top"></div><div class="sr-jaw bottom"></div>`;
   const $ = (q) => box.querySelector(q), me = ui = { sid: d.sid, d, box, mine, lit: {}, sent: {}, at: {}, press: -9, raf: 0, fire: { a: 0, b: 0 }, held: { a: 0, b: 0 }, holding: null, resize: null };
   box.querySelectorAll("img").forEach((i) => {
-    const look = () => i.parentElement.classList.toggle("cut", !!measure(i));
+    const look = () => place(i.parentElement, d[i.parentElement.dataset.side].fit, "call", innerWidth, innerHeight);
     i.addEventListener("load", look); if (i.complete && i.naturalWidth) look();
     i.addEventListener("error", () => { if (!i.dataset.f) { i.dataset.f = 1; i.src = FALLBACK_IMG; } });
   });
@@ -57,7 +57,7 @@ export function showInvite(d, act) {
   me.resize = () => {
     W = cv.width = innerWidth; H = cv.height = innerHeight; r0 = Math.min(H * 0.125, W * 0.17); cy = H * (W < H ? 0.5 : 0.575);
     if (core) core.style.cssText = `left:${W / 2 - r0 * 1.35}px;top:${cy - r0 * 2.6}px;width:${r0 * 2.7}px;height:${r0 * 3.95}px`;
-    me.centre = [W / 2, cy, r0];
+    me.centre = [W / 2, cy, r0]; for (const s of SIDES) place($(`.sr-caller.${s}`), d[s].fit, "call", W, H);
   };
   me.resize(); addEventListener("resize", me.resize);
   const step = () => {
